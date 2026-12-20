@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ServiceA/ServiceA.csproj" />
+  <Project Path="ServiceB.Tests/ServiceB.Tests.csproj" />
+  <Project Path="ServiceB/ServiceB.csproj" />
+</Solution>

@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/.vs/
+.git/
+.env
+.env.*
+*.txt
+logs/
+tests/
+docs/
+k8s/

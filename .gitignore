@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+.env
+.env.*
+!.env.example
+admin-token.txt
+user-token.txt
+tokens/
+**/admin-token.txt
+**/user-token.txt
+__pycache__/

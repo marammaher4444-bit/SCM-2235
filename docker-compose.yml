@@ -1,0 +1,26 @@
+services:
+  serviceb:
+    build:
+      context: .
+      dockerfile: ServiceB/Dockerfile
+    image: scm-2235-serviceb:1.0.0
+    container_name: scm-serviceb
+    restart: unless-stopped
+
+  servicea:
+    build:
+      context: .
+      dockerfile: ServiceA/Dockerfile
+    image: scm-2235-servicea:1.0.0
+    container_name: scm-servicea
+    depends_on:
+      - serviceb
+    ports:
+      - "8081:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Grpc__Address: http://serviceb:5290
+      Jwt__Issuer: SCM-2235
+      Jwt__Audience: SCM-2235-Clients
+      Jwt__Secret: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+    restart: unless-stopped

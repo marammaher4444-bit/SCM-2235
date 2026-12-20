@@ -1,0 +1,19 @@
+{
+  "studentIdLastDigit": 4,
+  "assignmentNumber": 2235,
+  "project": "Cloud: Allocation / Compute credits",
+  "serviceA": "Allocation (transactions): REST + SOAP + WebSocket",
+  "serviceB": "Compute credits (capacity): gRPC",
+  "namespace": "scm-2235",
+  "images": ["scm-2235-servicea", "scm-2235-serviceb"],
+  "initialCapacity": {
+    "2235-R1": 2255,
+    "2235-R2": 2260,
+    "2235-R3": 2265
+  },
+  "businessRule": {
+    "standardInstanceCredits": 1,
+    "premiumInstanceCredits": 2,
+    "maxInstancesPerAllocation": 2
+  }
+}
