@@ -32,7 +32,7 @@ function Run-Step {
     Write-Host "`n========== $Name ==========" -ForegroundColor Cyan
 
     $global:LASTEXITCODE = 0
-    & $Command
+    & $Command | Out-Host
 
     if ($LASTEXITCODE -ne 0) {
         throw "$Name failed. Exit code: $LASTEXITCODE"
@@ -126,23 +126,42 @@ try {
             --logger "console;verbosity=normal"
     }
 
-    # 7. Build ServiceB Docker image
+    # 7. Docker must be running; pull the runtime base image once (with retry)
+    Run-Step "CHECK DOCKER" {
+        docker info --format "Docker server {{.ServerVersion}}"
+        if ($LASTEXITCODE -ne 0) { throw "Docker Desktop is not running." }
+    }
+
+    Run-Step "PULL BASE IMAGE aspnet:10.0" {
+        $ok = $false
+        for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+            Write-Host "Attempt $i of 3..."
+            docker pull mcr.microsoft.com/dotnet/aspnet:10.0
+            if ($LASTEXITCODE -eq 0) { $ok = $true } else { Start-Sleep -Seconds 5 }
+        }
+        if (-not $ok) { throw "Could not pull mcr.microsoft.com/dotnet/aspnet:10.0 (check internet/DNS/VPN)." }
+        $global:LASTEXITCODE = 0
+    }
+
+    # 8. Publish locally (no NuGet restore inside Docker -> fast, no network hang)
+    Run-Step "PUBLISH SERVICES" {
+        if (Test-Path .\publish) { Remove-Item .\publish -Recurse -Force }
+        dotnet publish .\ServiceB\ServiceB.csproj -c Release --no-build -o .\publish\ServiceB /p:UseAppHost=false
+        if ($LASTEXITCODE -ne 0) { throw "Publish ServiceB failed." }
+        dotnet publish .\ServiceA\ServiceA.csproj -c Release --no-build -o .\publish\ServiceA /p:UseAppHost=false
+        if ($LASTEXITCODE -ne 0) { throw "Publish ServiceA failed." }
+    }
+
+    # 9. Build Docker images (version-tagged)
     Run-Step "BUILD SERVICEB IMAGE $ServiceBImage" {
-        docker build `
-            -t $ServiceBImage `
-            -f .\ServiceB\Dockerfile `
-            .
+        docker build -t $ServiceBImage -f .\ServiceB\Dockerfile .
     }
 
-    # 8. Build ServiceA Docker image
     Run-Step "BUILD SERVICEA IMAGE $ServiceAImage" {
-        docker build `
-            -t $ServiceAImage `
-            -f .\ServiceA\Dockerfile `
-            .
+        docker build -t $ServiceAImage -f .\ServiceA\Dockerfile .
     }
 
-    # 9. Verify Docker images
+    # 10. Verify Docker images
     Run-Step "VERIFY DOCKER IMAGES" {
         docker image inspect $ServiceBImage | Out-Null
 
@@ -169,14 +188,23 @@ try {
 
         Write-Host "Current context: $context"
 
-        if ($context.Trim() -ne "docker-desktop") {
-            throw "Expected docker-desktop context. Current context: $context"
+        $script:UseKind = $context.Trim() -like "kind-*"
+        if ($context.Trim() -ne "docker-desktop" -and -not $script:UseKind) {
+            throw "Expected docker-desktop or kind-* context. Current context: $context"
         }
 
         kubectl get nodes
 
         if ($LASTEXITCODE -ne 0) {
             throw "Kubernetes cluster is unavailable."
+        }
+    }
+
+    # 10b. kind clusters cannot see local images: load them
+    if ($script:UseKind) {
+        Run-Step "LOAD IMAGES INTO KIND" {
+            $cluster = ((kubectl config current-context).Trim() -replace '^kind-','')
+            kind load docker-image $ServiceBImage $ServiceAImage --name $cluster
         }
     }
 
