@@ -24,7 +24,6 @@ function Step([string]$Name, [scriptblock]$Cmd) {
 
 Step "BUILD"       { dotnet build .\SCM-2235.slnx -c Release 2>&1 | Tee-Object .\logs\build.log }
 Step "UNIT TESTS"  { dotnet test .\ServiceB.Tests -c Release --no-build 2>&1 | Tee-Object .\logs\unit-tests.log }
-Step "PUBLISH"     { if (Test-Path .\publish) { Remove-Item .\publish -Recurse -Force }; dotnet publish .\ServiceB\ServiceB.csproj -c Release --no-build -o .\publish\ServiceB /p:UseAppHost=false; dotnet publish .\ServiceA\ServiceA.csproj -c Release --no-build -o .\publish\ServiceA /p:UseAppHost=false }
 Step "DOCKER UP"   { docker compose up --build -d }
 Start-Sleep -Seconds 10
 Step "DOCKER PS"     { docker ps 2>&1 | Tee-Object .\logs\docker-ps.log }

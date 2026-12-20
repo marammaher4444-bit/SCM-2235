@@ -96,7 +96,7 @@ def soap_availability(base, resource_id):
 
 def available(base, rid):
     st, txt = soap_availability(base, rid)
-    m = re.search(r"<AvailableCredits>(-?\d+)</AvailableCredits>", txt)
+    m = re.search(r"<(?:[A-Za-z_][\w.-]*:)?AvailableCredits>(-?\d+)</(?:[A-Za-z_][\w.-]*:)?AvailableCredits>", txt)
     return int(m.group(1)) if m else None
 
 
@@ -258,8 +258,13 @@ def phase_all(base, secret):
     http(base, "POST", "/api/allocations/reset", None, A)
     st, a = http(base, "POST", "/api/allocations", dict(body, resourceId=R2), U)
     st, xml = soap_availability(base, R2)
+    soap_match = re.search(
+        r"<(?:[A-Za-z_][\w.-]*:)?AvailableCredits>(-?\d+)</(?:[A-Za-z_][\w.-]*:)?AvailableCredits>",
+        xml
+    )
     check("SOAP response reflects REST transaction",
-          st == 200 and f"<AvailableCredits>{TOTAL[R2] - 4}</AvailableCredits>" in xml, xml[:300])
+          st == 200 and soap_match is not None and int(soap_match.group(1)) == TOTAL[R2] - 4,
+          xml[:300])
     st, xml = soap_availability(base, "INVALID-ID")
     check("SOAP Fault for invalid resource ID", "Fault" in xml and st in (500, 400), (st, xml[:300]))
     print("   SOAP fault sample:", re.sub(r"\s+", " ", xml)[:300])
