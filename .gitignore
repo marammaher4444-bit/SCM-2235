@@ -13,3 +13,4 @@ tokens/
 **/admin-token.txt
 **/user-token.txt
 __pycache__/
+publish/
