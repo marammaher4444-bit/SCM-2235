@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: SCM-2235 Allocation API (Service A)
+  version: 1.0.0
+  description: |
+    Cloud project - Allocation / Compute credits.
+    Rule: Standard instance = 1 credit, Premium = 2 credits, at most 2 instances per allocation.
+    Every endpoint needs a JWT (Authorization: Bearer ...). PUT, DELETE and reset need role Admin.
+servers:
+  - url: http://localhost:8081
+security:
+  - bearerAuth: []
+paths:
+  /api/allocations:
+    get:
+      summary: List allocations
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Allocation" } } } } }
+        "401": { description: Missing or invalid token }
+    post:
+      summary: Create an allocation (reserves credits in Service B over gRPC)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AllocationInput" }
+            example: { customerName: alice, resourceId: 2235-R1, instanceCount: 2, instanceType: Premium }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              example: { id: 1, reservationId: 3f2b7c1e-1d0a-4c55-9d3e-2b1f8a6c9e01, customerName: alice, resourceId: 2235-R1, instanceCount: 2, instanceType: Premium, computeCredits: 4 }
+        "400": { description: Validation error (count not 1-2, bad type, missing name), content: { application/json: { example: { error: Instance count must be between 1 and 2. } } } }
+        "401": { description: Missing or invalid token }
+        "404": { description: Unknown resource, content: { application/json: { example: { error: Resource not found. } } } }
+        "409": { description: Insufficient capacity, content: { application/json: { example: { error: Not enough compute credits. } } } }
+        "503": { description: Service B unavailable (nothing is stored), content: { application/json: { example: { error: "Availability service unavailable: ..." } } } }
+  /api/allocations/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+    get:
+      summary: Get one allocation
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Allocation" } } } }
+        "404": { description: Not found, content: { application/json: { example: { error: Allocation not found. } } } }
+    put:
+      summary: Update an allocation (Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AllocationInput" }
+            example: { customerName: alice, resourceId: 2235-R1, instanceCount: 1, instanceType: Standard }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Allocation" } } } }
+        "400": { description: Validation error }
+        "401": { description: Missing or invalid token }
+        "403": { description: Valid token but not Admin }
+        "404": { description: Allocation or resource not found }
+        "409": { description: Insufficient capacity (state unchanged) }
+    delete:
+      summary: Cancel an allocation and release its credits (Admin only)
+      responses:
+        "204": { description: Deleted }
+        "401": { description: Missing or invalid token }
+        "403": { description: Valid token but not Admin }
+        "404": { description: Not found (also returned on a duplicate delete) }
+  /api/allocations/reset:
+    post:
+      summary: Restore the initial seed data in both services (Admin only)
+      responses:
+        "200": { description: Reset, content: { application/json: { example: { message: Initial data restored. } } } }
+        "403": { description: Not Admin }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    AllocationInput:
+      type: object
+      required: [customerName, resourceId, instanceCount, instanceType]
+      properties:
+        customerName: { type: string, maxLength: 100 }
+        resourceId: { type: string, enum: [2235-R1, 2235-R2, 2235-R3] }
+        instanceCount: { type: integer, minimum: 1, maximum: 2 }
+        instanceType: { type: string, enum: [Standard, Premium] }
+    Allocation:
+      allOf:
+        - $ref: "#/components/schemas/AllocationInput"
+        - type: object
+          properties:
+            id: { type: integer }
+            reservationId: { type: string, format: uuid }
+            computeCredits: { type: integer, description: instanceCount x (1 Standard | 2 Premium) }
+x-other-interfaces:
+  soap: "POST /Soap/Availability  (WSDL: /Soap/Availability?wsdl) - internal, use port-forward"
+  websocket: "ws://host/ws?access_token=JWT  then send {\"resourceId\":\"2235-R1\"}"
