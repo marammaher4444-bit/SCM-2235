@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+option csharp_namespace = "ServiceB";
+
+package cloudcompute;
+
+service CloudCompute {
+  rpc GetAvailability (AvailabilityRequest) returns (AvailabilityReply);
+  rpc AllocateCredits (ComputeCreditRequest) returns (OperationReply);
+  // Atomically changes an existing reservation (same resource) to a new count/type.
+  rpc AdjustCredits   (ComputeCreditRequest) returns (OperationReply);
+  rpc ReleaseCredits  (ComputeCreditRequest) returns (OperationReply);
+  // Restores the initial seed data (used by tests and demos).
+  rpc ResetData       (ResetRequest)         returns (OperationReply);
+}
+
+message AvailabilityRequest {
+  string resource_id = 1;
+}
+
+message AvailabilityReply {
+  string resource_id = 1;
+  int32 total_credits = 2;
+  int32 available_credits = 3;
+}
+
+message ComputeCreditRequest {
+  string resource_id = 1;
+  int32 instance_count = 2;
+  string instance_type = 3;
+  string reservation_id = 4;
+}
+
+message ResetRequest {}
+
+message OperationReply {
+  bool success = 1;
+  string message = 2;
+  int32 available_credits = 3;
+}
